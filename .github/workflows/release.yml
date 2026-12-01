@@ -99,17 +99,30 @@ jobs:
           path: release
           merge-multiple: true
 
-      - name: Veraltete Release-Assets entfernen
+      - name: Vorherige Release-Assets entfernen
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          assets=$(gh release view main-latest --json assets --jq '.assets[].name' 2>/dev/null || true)
-          for asset in $assets; do
-            case "$asset" in
-              podi-linux-*|podi-windows-*)
-                gh release delete-asset main-latest "$asset" --yes
-                ;;
-            esac
+          release_id=$(curl -fsSL \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/main-latest" \
+            | jq -r '.id // empty' || true)
+          if [ -z "$release_id" ]; then
+            echo "Noch kein Release vorhanden."
+            exit 0
+          fi
+
+          asset_ids=$(curl -fsSL \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/${release_id}/assets" \
+            | jq -r '.[].id')
+          for asset_id in $asset_ids; do
+            curl -fsSL -X DELETE \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/assets/${asset_id}"
           done
 
       - name: Prüfsummen erzeugen

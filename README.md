@@ -1,11 +1,11 @@
-# Soundsdownloader
+# soundsdownloader
 
-`Soundsdownloader` ist ein Kommandozeilen-Werkzeug zum Suchen und Herunterladen von
-Podcasts aus der **ARD Audiothek**.
+`soundsdownloader` ist ein Kommandozeilen-Werkzeug zum Suchen und
+Herunterladen von Podcasts aus der **ARD Audiothek**.
 
 ## 1. Was macht das Tool?
 
-`podi` verbindet drei Aufgaben:
+`soundsdownloader` verbindet drei Aufgaben:
 
 1. **Suchen:** Sendungen in der ARD Audiothek über die offizielle GraphQL-API
    finden.
@@ -33,8 +33,9 @@ Die heruntergeladenen Dateien landen unter:
 downloads/<Sendungstitel>/<YYYY-MM-DD> - <Folgentitel>.mp3
 ```
 
-`podi` lädt ausschließlich Inhalte, die die ARD Audiothek über ihre API zum
-Download anbietet. Bitte die jeweiligen Nutzungsbedingungen beachten.
+`soundsdownloader` lädt ausschließlich Inhalte, die die ARD Audiothek über
+ihre API zum Download anbietet. Bitte die jeweiligen Nutzungsbedingungen
+beachten.
 
 ## 2. Wie arbeitet das Tool?
 
@@ -44,7 +45,7 @@ Das Programm wird direkt über das Python-Skript gestartet:
 python soundsdownloader.py [SUCHBEGRIFF] [OPTIONEN]
 ```
 
-Ohne Argumente zeigt `podi` die vollständige Hilfe an:
+Ohne Argumente zeigt `soundsdownloader` die vollständige Hilfe an:
 
 ```bash
 python soundsdownloader.py --help
@@ -97,11 +98,13 @@ python soundsdownloader.py --download -j 4
 
 ### 2.2 Suche
 
-`podi` fragt die GraphQL-API unter `https://api.ardaudiothek.de/graphql` ab.
-Gesucht wird nach Sendungen (`ProgramSets`), nicht nach einzelnen Folgen.
+`soundsdownloader` fragt die GraphQL-API unter
+`https://api.ardaudiothek.de/graphql` ab. Gesucht wird nach Sendungen
+(`ProgramSets`), nicht nach einzelnen Folgen.
 
 Die API sucht unscharf und liefert deshalb auch Sendungen, deren Titel nicht
-zum Suchbegriff passt. Standardmäßig filtert `podi` die Antworten:
+zum Suchbegriff passt. Standardmäßig filtert `soundsdownloader` die
+Antworten:
 
 - Groß-/Kleinschreibung wird ignoriert.
 - Umlaute und `ß` werden vereinheitlicht (`ä` → `ae`, `ö` → `oe`, `ü` → `ue`,
@@ -110,10 +113,10 @@ zum Suchbegriff passt. Standardmäßig filtert `podi` die Antworten:
 - Ein Treffer wird nur angezeigt, wenn **alle** übrigen Suchwörter im Titel
   vorkommen.
 
-Da durch diese Prüfung Treffer wegfallen können, holt `podi` intern mehr
-Kandidaten von der API als am Ende angezeigt werden (höchstens 100). Gibt es
-keine passenden Treffer, aber unscharfe API-Ergebnisse, erscheint ein Hinweis
-auf `--fuzzy`.
+Da durch diese Prüfung Treffer wegfallen können, holt `soundsdownloader`
+intern mehr Kandidaten von der API als am Ende angezeigt werden (höchstens
+100). Gibt es keine passenden Treffer, aber unscharfe API-Ergebnisse,
+erscheint ein Hinweis auf `--fuzzy`.
 
 API-Aufrufe werden bei temporären Netzwerkfehlern (Timeouts, `408`, `425`,
 `429` und `5xx`) bis zu dreimal mit steigender Wartezeit wiederholt.
@@ -139,22 +142,22 @@ Beim Hinzufügen mit `--add`:
 - Die Treffer werden an die bestehende Liste angehängt.
 - Bereits vorhandene Podcasts werden anhand ihrer `id` erkannt.
 - Ist mindestens einer der ausgewählten Treffer schon vorhanden, wird die
-  Datei nicht verändert und `podi` gibt einen Hinweis aus.
+  Datei nicht verändert und `soundsdownloader` gibt einen Hinweis aus.
 - Die Datei wird atomar geschrieben (temporäre Datei + `os.replace`), damit sie
   bei einem Abbruch nicht beschädigt wird.
 
 `--list` zeigt die Einträge durchnummeriert mit Titel, Herausgeber,
 Folgenzahl und ID an. Mit dieser Nummer kann der Eintrag über `--remove`
-entfernt werden. Vor dem Entfernen fragt `podi` nach; nur `j`, `ja`, `y` oder
-`yes` bestätigen den Vorgang.
+entfernt werden. Vor dem Entfernen fragt `soundsdownloader` nach; nur `j`,
+`ja`, `y` oder `yes` bestätigen den Vorgang.
 
 `--abo DATEI` legt bei `--list` und `--remove` eine andere Abo-Datei fest.
 Bei `--download` wird die Datei direkt als Argument übergeben.
 
 ### 2.4 Download
 
-Für jede Sendung lädt `podi` die Folgen seitenweise über die GraphQL-API
-(100 Folgen pro Seite, inklusive Pagination).
+Für jede Sendung lädt `soundsdownloader` die Folgen seitenweise über die
+GraphQL-API (100 Folgen pro Seite, inklusive Pagination).
 
 - Es werden nur veröffentlichte Folgen berücksichtigt.
 - Folgen mit `allowDownload: false` werden übersprungen.

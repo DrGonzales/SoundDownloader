@@ -5,13 +5,13 @@ Nur die Suche: Es werden Sendungen (ProgramSets) gesucht und deren Titel
 ausgegeben. Episoden werden in diesem Modul noch nicht geladen.
 
 Beispiel:
-    .venv/bin/python podsearch.py "Tatort"
-    .venv/bin/python podsearch.py "Kein Mucks" --limit 5
-    .venv/bin/python podsearch.py "Krimi" --json
-    .venv/bin/python podsearch.py "Tatort" --add
-    .venv/bin/python podsearch.py "Tatort" --add meine_abos.json
-    .venv/bin/python podsearch.py --download
-    .venv/bin/python podsearch.py --download meine_abos.json
+    .venv/bin/python soundsdownloader.py "Tatort"
+    .venv/bin/python soundsdownloader.py "Kein Mucks" --limit 5
+    .venv/bin/python soundsdownloader.py "Krimi" --json
+    .venv/bin/python soundsdownloader.py "Tatort" --add
+    .venv/bin/python soundsdownloader.py "Tatort" --add meine_abos.json
+    .venv/bin/python soundsdownloader.py --download
+    .venv/bin/python soundsdownloader.py --download meine_abos.json
 
 Mit ``--add`` werden die Treffer zusaetzlich in eine Abo-Liste geschrieben
 (Standard: ``abo.json``). Der Suchbegriff muss dabei vor ``--add`` stehen.
@@ -41,7 +41,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 API_URL = "https://api.ardaudiothek.de/graphql"
-USER_AGENT = "podi-podsearch/0.1"
+USER_AGENT = "soundsdownloader/0.1"
 DEFAULT_LIMIT = 10
 DEFAULT_TIMEOUT = 20
 DEFAULT_SUBSCRIPTIONS_FILE = "abo.json"
@@ -368,7 +368,7 @@ def list_subscriptions(path: Path) -> int:
             publisher=entry.get("publisher"),
         )
         print(format_podcast(podcast, index))
-    print("\nEintrag entfernen: podi --remove NUMMER")
+    print("\nEintrag entfernen: soundsdownloader --remove NUMMER")
     return 0
 
 
@@ -629,7 +629,7 @@ def format_podcast(podcast: Podcast, index: int) -> str:
     return f"{index:>2}. {podcast.title}{suffix}"
 
 
-class PodiHelpFormatter(argparse.RawDescriptionHelpFormatter):
+class SoundsdownloaderHelpFormatter(argparse.RawDescriptionHelpFormatter):
     """Formatiert die Hilfe mit erhaltenen Absätzen und mehr Platz."""
 
     def __init__(self, prog: str) -> None:
@@ -638,30 +638,30 @@ class PodiHelpFormatter(argparse.RawDescriptionHelpFormatter):
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="podi",
+        prog="soundsdownloader",
         add_help=False,
-        formatter_class=PodiHelpFormatter,
+        formatter_class=SoundsdownloaderHelpFormatter,
         usage=(
-            "podi [SUCHBEGRIFF] [OPTIONEN]\n"
-            "       podi --download [DATEI] [OPTIONEN]\n"
-            "       podi --list [DATEI]\n"
-            "       podi --remove NUMMER [--abo DATEI]"
+            "soundsdownloader [SUCHBEGRIFF] [OPTIONEN]\n"
+            "       soundsdownloader --download [DATEI] [OPTIONEN]\n"
+            "       soundsdownloader --list [DATEI]\n"
+            "       soundsdownloader --remove NUMMER [--abo DATEI]"
         ),
         description=(
             "Podcasts aus der ARD Audiothek suchen, merken und herunterladen.\n"
             "\n"
-            "podi durchsucht die ARD Audiothek, verwaltet eine Abo-Liste\n"
+            "soundsdownloader durchsucht die ARD Audiothek, verwaltet eine Abo-Liste\n"
             "(Standard: abo.json) und lädt alle Folgen der abonnierten\n"
             "Sendungen nach downloads/."
         ),
         epilog=(
             "Beispiele:\n"
-            "  podi \"Tatort\"              Podcasts suchen\n"
-            "  podi \"Tatort\" --add        Treffer zur Abo-Liste hinzufügen\n"
-            "  podi --list                Abo-Liste nummeriert anzeigen\n"
-            "  podi --remove 3            Eintrag 3 nach Rückfrage entfernen\n"
-            "  podi --download            alle Abos herunterladen\n"
-            "  podi --download -j 4       mit maximal 4 parallelen Downloads\n"
+            "  soundsdownloader \"Tatort\"         Podcasts suchen\n"
+            "  soundsdownloader \"Tatort\" --add   Treffer zur Abo-Liste hinzufügen\n"
+            "  soundsdownloader --list           Abo-Liste nummeriert anzeigen\n"
+            "  soundsdownloader --remove 3       Eintrag 3 nach Rückfrage entfernen\n"
+            "  soundsdownloader --download       alle Abos herunterladen\n"
+            "  soundsdownloader --download -j 4  mit maximal 4 parallelen Downloads\n"
             "\n"
             "Hinweis:\n"
             "  Der Suchbegriff muss bei --add vor der Option stehen.\n"

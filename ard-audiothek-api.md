@@ -153,7 +153,7 @@ Hinweise:
 - Audio-Quelle: `downloadUrl` bevorzugen, sonst `url`; `allowDownload` sollte geprüft werden.
   Beispieldomain: `https://podcast-mp3.dradio.de/podcast/...mp3`.
 
-## 5. Umsetzungsideen für `podi.py`
+## 5. Umsetzungsideen für `soundsdownloader.py`
 
 1. **Show-Suche statt IDs:** CLI-Argument (Name) → `search(type: ProgramSets)` → `id` →
    bestehender Episodes-Query. `shows = ['93556110', …` wird zu einer Liste von Namen.
@@ -165,9 +165,9 @@ Hinweise:
    mit JSON, Timeout, Status- und `errors`-Check, `User-Agent` – Query-Konstanten statt
    manuell prozentkodierter GET-Strings.
 5. **Mögliche CLI:**
-   `podi.py search "Polizeifunk"` (nur anzeigen) ·
-   `podi.py download "Polizeifunk"` (Suche + Download) ·
-   `podi.py download --id 93556110` (direkt, rückwärtskompatibel)
+   `soundsdownloader.py search "Polizeifunk"` (nur anzeigen) ·
+   `soundsdownloader.py download "Polizeifunk"` (Suche + Download) ·
+   `soundsdownloader.py download --id 93556110` (direkt, rückwärtskompatibel)
 
 ## 6. Offene Punkte
 

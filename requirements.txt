@@ -1,6 +1,6 @@
 # Laufzeitabhängigkeiten
 #
-# podi verwendet ausschließlich die Python-Standardbibliothek.
+# soundsdownloader verwendet ausschließlich die Python-Standardbibliothek.
 # Es müssen keine externen Pakete installiert werden.
 #
 # Voraussetzung: Python 3.10 oder neuer.

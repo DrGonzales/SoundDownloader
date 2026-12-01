@@ -4,10 +4,10 @@ Anweisungen für KI-Agenten und Mitwirkende in diesem Repository.
 
 ## Projektüberblick
 
-`podi` ist ein Kommandozeilen-Werkzeug zum Suchen und Herunterladen von
-Podcasts aus der **ARD Audiothek**. Es durchsucht die GraphQL-API, verwaltet
-eine Abo-Liste (`abo.json`) und lädt alle Folgen der abonnierten Sendungen
-nach `downloads/`.
+`soundsdownloader` ist ein Kommandozeilen-Werkzeug zum Suchen und
+Herunterladen von Podcasts aus der **ARD Audiothek**. Es durchsucht die
+GraphQL-API, verwaltet eine Abo-Liste (`abo.json`) und lädt alle Folgen der
+abonnierten Sendungen nach `downloads/`.
 
 - Einstiegspunkt: `soundsdownloader.py` (Python 3.10+, nur Standardbibliothek)
 - Abo-Liste: `abo.json`
