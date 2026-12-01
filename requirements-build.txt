@@ -1,0 +1,3 @@
+# Build-Abhängigkeiten für die Release-Executables.
+# Laufzeitabhängigkeiten stehen in requirements.txt (derzeit keine).
+pyinstaller>=6.22,<7

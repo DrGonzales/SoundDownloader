@@ -5,5 +5,8 @@
 #
 # Voraussetzung: Python 3.10 oder neuer.
 #
+# Build-Abhängigkeiten für die Release-Executables stehen in
+# requirements-build.txt.
+#
 # `pip install -r requirements.txt` ist trotzdem sinnvoll, damit
 # Setup-Skripte und CI denselben Ablauf verwenden können.

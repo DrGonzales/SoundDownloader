@@ -1,0 +1,145 @@
+name: Release Build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "soundsdownloader.py"
+      - "requirements-build.txt"
+      - ".github/workflows/release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            artifact: podi-linux-x86_64
+          - os: windows-2022
+            artifact: podi-windows-x86_64
+
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v7
+
+      - name: Python einrichten
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-build.txt
+
+      - name: Build-Abhängigkeiten installieren
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-build.txt
+
+      - name: Executable bauen
+        run: >
+          pyinstaller
+          --clean
+          --noconfirm
+          --onefile
+          --name podi
+          soundsdownloader.py
+
+      - name: Linux-Binary testen
+        if: runner.os == 'Linux'
+        run: ./dist/podi --help > /dev/null
+
+      - name: Windows-Binary testen
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: .\dist\podi.exe --help | Out-Null
+
+      - name: Linux-Binary bereitstellen
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p release
+          cp dist/podi release/podi-linux-x86_64
+          chmod +x release/podi-linux-x86_64
+
+      - name: Windows-Binary bereitstellen
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release | Out-Null
+          Copy-Item -Path dist/podi.exe -Destination release/podi-windows-x86_64.exe
+
+      - name: Build-Artefakt hochladen
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact }}
+          path: release/*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Release veröffentlichen
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Build-Artefakte herunterladen
+        uses: actions/download-artifact@v8
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Prüfsummen erzeugen
+        run: |
+          cd release
+          ls -l
+          sha256sum podi-linux-x86_64 podi-windows-x86_64.exe > SHA256SUMS
+
+      - name: Release veröffentlichen
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: main-latest
+          target_commitish: ${{ github.sha }}
+          name: Unversionierter Build (main)
+          body: |
+            Automatischer, unversionierter Vorab-Build von `main`.
+
+            - Commit: `${{ github.sha }}`
+            - Workflow-Lauf: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+            **Downloads**
+
+            - `podi-linux-x86_64` (Linux x86_64)
+            - `podi-windows-x86_64.exe` (Windows x86_64)
+            - `SHA256SUMS` (Prüfsummen)
+
+            Unter Linux nach dem Download ausführbar machen:
+
+            ```bash
+            chmod +x podi-linux-x86_64
+            ./podi-linux-x86_64 --help
+            ```
+
+            Unter Windows die `.exe` herunterladen und in einer Konsole starten:
+
+            ```powershell
+            .\podi-windows-x86_64.exe --help
+            ```
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: |
+            release/podi-linux-x86_64
+            release/podi-windows-x86_64.exe
+            release/SHA256SUMS

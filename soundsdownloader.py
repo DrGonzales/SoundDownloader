@@ -53,6 +53,14 @@ DOWNLOAD_ATTEMPTS = 3
 API_ATTEMPTS = 3
 MAX_DOWNLOAD_WORKERS = 4
 
+
+def application_dir() -> Path:
+    """Verzeichnis für Laufzeitdaten neben Skript bzw. ausführbarer Datei."""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent
+
+
 # Fuellwoerter, die bei der Titelpruefung ignoriert werden. Dadurch passen
 # "Kalk & Welk" und "Kalk und Welk" auf denselben Titel.
 STOPWORDS = {"und", "and", "the", "der", "die", "das"}
@@ -557,7 +565,7 @@ def run_downloads(
     workers: int | None = None,
 ) -> int:
     """Laedt alle Podcasts aus der Abo-Liste nach ``downloads/`` herunter."""
-    base_dir = base_dir or Path(__file__).resolve().parent / DEFAULT_DOWNLOAD_DIR
+    base_dir = base_dir or application_dir() / DEFAULT_DOWNLOAD_DIR
     base_dir.mkdir(parents=True, exist_ok=True)
     workers = workers or download_worker_count()
 

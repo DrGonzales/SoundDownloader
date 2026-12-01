@@ -13,7 +13,9 @@ nach `downloads/`.
 - Abo-Liste: `abo.json`
 - Download-Ziel: `downloads/` (in `.gitignore`, nicht committen)
 - API-Dokumentation: `ard-audiothek-api.md`
-- Abhängigkeiten: `requirements.txt` (derzeit keine externen Pakete)
+- Laufzeitabhängigkeiten: `requirements.txt` (derzeit keine externen Pakete)
+- Build-Abhängigkeiten: `requirements-build.txt` (PyInstaller)
+- Release-Pipeline: `.github/workflows/release.yml`
 - Ausgabe und Dokumentation sind **auf Deutsch**
 - Setup und Parameter sind in `README.md` dokumentiert
 
@@ -27,7 +29,10 @@ nach `downloads/`.
   Downloads über `.part`-Dateien, Überspringen vorhandener Folgen.
 - Dateien werden atomar geschrieben (temporäre Datei + `os.replace`).
 - CLI-Ausgaben, Fehlermeldungen und Dokumentation auf Deutsch halten.
-- `downloads/`, `.venv/`, `__pycache__/` und `pa.py` nicht committen.
+- Pfade für Laufzeitdaten müssen auch in PyInstaller-Builds funktionieren:
+  `application_dir()` verwendet `sys.executable`, wenn `sys.frozen` gesetzt ist.
+- `downloads/`, `.venv/`, `__pycache__/`, `build/`, `dist/` und `*.spec` nicht
+  committen.
 
 ## Commit-Konvention: Conventional Commits
 
@@ -125,6 +130,8 @@ openspec archive <change>     # Änderung archivieren
 ## Definition of Done
 
 - Verhalten getestet (mindestens manuell über die CLI).
+- Bei Änderungen am Einstiegspunkt: PyInstaller-Build und `--help` der
+  erzeugten Executable geprüft.
 - `README.md` bei sichtbaren Änderungen aktualisiert.
 - OpenSpec-Change vollständig und `openspec validate <change>` erfolgreich.
 - Commit entspricht Conventional Commits.

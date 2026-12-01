@@ -205,9 +205,41 @@ Download bricht den restlichen Lauf nicht ab.
 - Python 3.10 oder neuer
 - Internetzugang zur ARD-Audiothek-API
 
-Es werden **keine externen Python-Pakete** benötigt; `requirements.txt` ist
-deshalb leer und enthält nur Hinweise. `pip install -r requirements.txt` ist
-trotzdem Teil des Standard-Setups.
+Es werden **keine externen Python-Pakete** benötigt; `requirements.txt`
+enthält deshalb keine Pakete, nur Hinweise. `pip install -r requirements.txt`
+ist trotzdem Teil des Standard-Setups.
+
+### Fertige Builds herunterladen
+
+Für Linux und Windows werden die ausführbaren Dateien automatisch in GitHub
+Actions gebaut und als unversionierter Vorab-Build im Release `main-latest`
+unter [GitHub Releases](https://github.com/DrGonzales/SoundDownloader/releases)
+bereitgestellt:
+
+- `podi-linux-x86_64` (Linux, x86_64)
+- `podi-windows-x86_64.exe` (Windows, x86_64)
+- `SHA256SUMS` (Prüfsummen)
+
+Die Builds werden bei Änderungen an `soundsdownloader.py` auf `main`
+aktualisiert. Für die Ausführung ist keine Python-Installation nötig.
+
+Unter Linux:
+
+```bash
+chmod +x podi-linux-x86_64
+./podi-linux-x86_64 --help
+```
+
+Unter Windows in einer Konsole:
+
+```powershell
+.\podi-windows-x86_64.exe --help
+```
+
+`abo.json` wird im aktuellen Arbeitsverzeichnis gesucht bzw. angelegt.
+`downloads/` entsteht neben der ausführbaren Datei. Am einfachsten die
+Executable in einen eigenen Ordner legen und dort starten. Die Dateien sind
+nicht signiert; Windows SmartScreen kann deshalb warnen.
 
 ### Klonen und virtuelle Umgebung anlegen
 
@@ -259,6 +291,20 @@ python soundsdownloader.py --download
 
 Die Downloads landen im Projektordner unter `downloads/`. Dieses Verzeichnis
 wird von Git ignoriert.
+
+### Release-Build lokal erstellen
+
+Die Pipeline nutzt PyInstaller. Lokal lässt sich derselbe Build erzeugen:
+
+```bash
+source .venv/bin/activate
+pip install -r requirements-build.txt
+
+pyinstaller --clean --noconfirm --onefile --name podi soundsdownloader.py
+```
+
+Das Ergebnis liegt unter `dist/podi` (Linux) bzw. `dist\podi.exe` (Windows).
+`build/`, `dist/` und `*.spec` werden nicht committet.
 
 ### Aktualisieren
 
