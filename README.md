@@ -200,6 +200,14 @@ Download bricht den restlichen Lauf nicht ab.
 | `1`  | API-, Abo- oder Download-Fehler |
 | `2`  | Ungültige Argumente, z. B. `--limit 0` oder eine ungültige Eintragsnummer |
 
+### 2.6 Releases
+
+Neben dem Start über Python stehen unter
+[GitHub Releases](https://github.com/DrGonzales/SoundDownloader/releases)
+fertige, unversionierte Vorab-Builds für Linux und Windows zum Download
+bereit (Release `main-latest`). Welche Dateien enthalten sind und wie sie
+gestartet werden, beschreibt Abschnitt 3.
+
 ## 3. Projekt nach dem Auschecken aufsetzen
 
 ### Voraussetzungen
