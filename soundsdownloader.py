@@ -360,7 +360,7 @@ def list_subscriptions(path: Path) -> int:
             publisher=entry.get("publisher"),
         )
         print(format_podcast(podcast, index))
-    print("\nEintrag entfernen: podi remove NUMMER")
+    print("\nEintrag entfernen: podi --remove NUMMER")
     return 0
 
 
@@ -649,16 +649,14 @@ def build_parser() -> argparse.ArgumentParser:
         epilog=(
             "Beispiele:\n"
             "  podi \"Tatort\"              Podcasts suchen\n"
-            "  podi add \"Tatort\"          Treffer zur Abo-Liste hinzufügen\n"
-            "  podi list                  Abo-Liste nummeriert anzeigen\n"
-            "  podi remove 3              Eintrag 3 nach Rückfrage entfernen\n"
-            "  podi download              alle Abos herunterladen\n"
-            "  podi download -j 4         mit maximal 4 parallelen Downloads\n"
+            "  podi \"Tatort\" --add        Treffer zur Abo-Liste hinzufügen\n"
+            "  podi --list                Abo-Liste nummeriert anzeigen\n"
+            "  podi --remove 3            Eintrag 3 nach Rückfrage entfernen\n"
+            "  podi --download            alle Abos herunterladen\n"
+            "  podi --download -j 4       mit maximal 4 parallelen Downloads\n"
             "\n"
             "Hinweis:\n"
-            "  \"podi\" ist ein Wrapper um podsearch.py. Die Optionen sind\n"
-            "  identisch; die Kurzbefehle add, list, remove und download\n"
-            "  werden intern in die passenden Optionen umgewandelt.\n"
+            "  Der Suchbegriff muss bei --add vor der Option stehen.\n"
             "  Ohne Parameter wird diese Hilfe angezeigt."
         ),
     )

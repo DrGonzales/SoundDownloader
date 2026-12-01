@@ -13,12 +13,9 @@ nach `downloads/`.
 - Abo-Liste: `abo.json`
 - Download-Ziel: `downloads/` (in `.gitignore`, nicht committen)
 - API-Dokumentation: `ard-audiothek-api.md`
+- Abhängigkeiten: `requirements.txt` (derzeit keine externen Pakete)
 - Ausgabe und Dokumentation sind **auf Deutsch**
-
-> Hinweis: `README.md` nennt teilweise noch die älteren Namen `podsearch.py`
-> und den Wrapper `podi`. Aktuell existiert nur `soundsdownloader.py`. Neue
-> Änderungen richten sich nach dem tatsächlichen Dateinamen; das README sollte
-> bei Gelegenheit angeglichen werden.
+- Setup und Parameter sind in `README.md` dokumentiert
 
 ## Arbeitsweise
 
