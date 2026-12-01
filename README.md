@@ -1,6 +1,6 @@
-# podi
+# Soundsdownloader
 
-`podi` ist ein Kommandozeilen-Werkzeug zum Suchen und Herunterladen von
+`Soundsdownloader` ist ein Kommandozeilen-Werkzeug zum Suchen und Herunterladen von
 Podcasts aus der **ARD Audiothek**.
 
 ## 1. Was macht das Tool?
@@ -259,22 +259,6 @@ python soundsdownloader.py --download
 
 Die Downloads landen im Projektordner unter `downloads/`. Dieses Verzeichnis
 wird von Git ignoriert.
-
-### Optional: kurzer Befehl `podi`
-
-Ein Alias erspart das Tippen des Skriptpfads. In `~/.zshrc` oder `~/.bashrc`:
-
-```bash
-alias podi='/pfad/zu/SoundDownloader/.venv/bin/python /pfad/zu/SoundDownloader/soundsdownloader.py'
-```
-
-Danach funktionieren die Optionen unverändert:
-
-```bash
-podi "Tatort"
-podi --list
-podi --download
-```
 
 ### Aktualisieren
 
