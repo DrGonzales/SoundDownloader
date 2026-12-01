@@ -1,0 +1,162 @@
+# download Specification
+
+## Purpose
+
+Mit `--download` lädt `soundsdownloader` alle veröffentlichten Folgen der
+abonnierten Sendungen herunter. Diese Spec beschreibt Quelle, Zielstruktur,
+Auswahl der Audiodateien, Parallelität, Fehlerbehandlung und Exit-Codes.
+
+## Requirements
+
+### Requirement: Abo-Liste als Quelle
+
+`--download [DATEI]` SHALL alle Sendungen aus der angegebenen Abo-Liste
+verarbeiten. Ohne Dateiangabe wird `abo.json` verwendet.
+
+#### Scenario: Fehlende Abo-Datei
+
+- **WHEN** die angegebene Abo-Datei nicht existiert
+- **THEN** erscheint eine Fehlermeldung mit Hinweis auf `--add` auf `stderr`
+- **AND** der Prozess endet mit Exit-Code 1
+
+#### Scenario: Leere Abo-Liste
+
+- **WHEN** die Abo-Datei eine leere Liste enthält
+- **THEN** erscheint ein Hinweis, dass keine Podcasts vorhanden sind
+- **AND** der Prozess endet mit Exit-Code 0
+
+#### Scenario: Doppelte Einträge
+
+- **WHEN** dieselbe Sendungs-ID mehrfach in der Abo-Liste steht
+- **THEN** wird die Sendung nur einmal verarbeitet
+
+### Requirement: Folgen einer Sendung laden
+
+Das Programm SHALL alle veröffentlichten Folgen einer Sendung über die
+GraphQL-API abrufen. Folgen werden seitenweise geladen, bis keine weitere
+Seite mehr vorhanden ist.
+
+#### Scenario: Mehr als eine Seite
+
+- **WHEN** eine Sendung mehr als 100 veröffentlichte Folgen hat
+- **THEN** werden die Folgen über alle Seiten hinweg vollständig berücksichtigt
+
+#### Scenario: Sendung nicht gefunden
+
+- **WHEN** die API eine Sendung nicht liefert
+- **THEN** erscheint eine Fehlermeldung für diese Sendung auf `stderr`
+- **AND** die übrigen Sendungen werden weiterhin verarbeitet
+
+### Requirement: Zielstruktur
+
+Die Folgen SHALL unter `downloads/<Sendungstitel>/` gespeichert werden. Das
+Verzeichnis `downloads/` liegt neben dem Skript bzw. neben der ausführbaren
+Datei. Dateinamen enthalten nach Möglichkeit das Veröffentlichungsdatum im
+Format `<JJJJ-MM-TT> - <Titel>.mp3`.
+
+#### Scenario: Folge mit Datum
+
+- **WHEN** eine Folge ein gültiges Veröffentlichungsdatum besitzt
+- **THEN** lautet der Dateiname `<JJJJ-MM-TT> - <Titel>.mp3`
+
+#### Scenario: Folge ohne Datum
+
+- **WHEN** eine Folge kein gültiges Veröffentlichungsdatum besitzt
+- **THEN** lautet der Dateiname `<Titel>.mp3`
+
+#### Scenario: Ungültige Zeichen im Namen
+
+- **WHEN** ein Titel oder Sendungsname Zeichen enthält, die im Dateisystem
+  unzulässig sind
+- **THEN** werden diese Zeichen durch `_` ersetzt
+- **AND** der Name wird auf eine zulässige Länge gekürzt
+- **AND** ein leerer Name wird durch `podcast` ersetzt
+
+### Requirement: Vorhandene Folgen überspringen
+
+Das Programm SHALL Folgen überspringen, deren Zieldatei bereits existiert.
+Vorhandene Dateien werden nicht überschrieben.
+
+#### Scenario: Erneuter Download-Lauf
+
+- **WHEN** eine Folge bereits vollständig heruntergeladen wurde
+- **THEN** wird sie nicht erneut geladen
+- **AND** sie zählt als übersprungen
+
+### Requirement: Auswahl der Audiodatei
+
+Pro Folge SHALL genau eine Audioquelle gewählt werden. Eine Quelle mit
+`downloadUrl` wird gegenüber `url` bevorzugt. Quellen mit
+`allowDownload: false` werden nicht verwendet.
+
+#### Scenario: Download-URL vorhanden
+
+- **WHEN** eine Folge eine `downloadUrl` und eine `url` anbietet
+- **THEN** wird `downloadUrl` verwendet
+
+#### Scenario: Download nicht erlaubt
+
+- **WHEN** alle Audioquellen einer Folge `allowDownload: false` haben
+- **THEN** wird die Folge übersprungen
+
+#### Scenario: Folge ohne Audioquelle
+
+- **WHEN** eine Folge keine nutzbare Audio-URL besitzt
+- **THEN** wird sie übersprungen
+- **AND** sie zählt nicht als Fehler
+
+### Requirement: Parallele Downloads
+
+Folgen einer Sendung SHALL parallel geladen werden. Standardmäßig werden
+`CPU-Threads / 2` Worker verwendet, mindestens 1 und höchstens 4. `--jobs N`
+setzt die Zahl manuell; sie wird ebenfalls auf 4 begrenzt. `-j 0` bedeutet
+automatische Wahl. Sendungen werden nacheinander verarbeitet.
+
+#### Scenario: Automatische Worker-Zahl
+
+- **WHEN** `--download` ohne `--jobs` ausgeführt wird
+- **THEN** werden `CPU-Threads / 2` Worker verwendet, begrenzt auf 1 bis 4
+
+#### Scenario: Manuelle Worker-Zahl
+
+- **WHEN** `--jobs N` mit `N` größer als 4 gesetzt ist
+- **THEN** werden höchstens 4 Folgen gleichzeitig geladen
+
+#### Scenario: Sequenzieller Download
+
+- **WHEN** `--jobs 1` gesetzt ist
+- **THEN** werden die Folgen nacheinander geladen
+
+### Requirement: Atomare Downloads und Wiederholungen
+
+Jede Datei SHALL zuerst als `.part`-Datei geschrieben und erst nach
+erfolgreichem Abschluss umbenannt werden. Bei einem Fehler wird die
+`.part`-Datei entfernt; der Download wird insgesamt bis zu drei Mal versucht.
+
+#### Scenario: Erfolgreicher Download
+
+- **WHEN** eine Folge vollständig geladen wurde
+- **THEN** wird die `.part`-Datei in den endgültigen Dateinamen umbenannt
+
+#### Scenario: Fehler beim Download
+
+- **WHEN** ein Download nach allen Versuchen fehlschlägt
+- **THEN** wird die `.part`-Datei entfernt
+- **AND** die Folge zählt als Fehler
+- **AND** der restliche Lauf wird fortgesetzt
+
+### Requirement: Zusammenfassung und Exit-Code
+
+Das Programm SHALL pro Sendung und am Ende des Laufs eine Zusammenfassung mit
+heruntergeladenen, übersprungenen und fehlgeschlagenen Folgen ausgeben.
+
+#### Scenario: Alle Downloads erfolgreich
+
+- **WHEN** keine Folge fehlschlägt
+- **THEN** endet der Prozess mit Exit-Code 0
+
+#### Scenario: Mindestens ein Fehler
+
+- **WHEN** mindestens eine Folge oder Sendung nicht geladen werden konnte
+- **THEN** endet der Prozess mit Exit-Code 1
+- **AND** die übrigen Sendungen und Folgen werden weiterhin verarbeitet
