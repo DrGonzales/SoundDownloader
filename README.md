@@ -162,8 +162,8 @@ GraphQL-API (100 Folgen pro Seite, inklusive Pagination).
 - Es werden nur veröffentlichte Folgen berücksichtigt.
 - Folgen mit `allowDownload: false` werden übersprungen.
 - Bevorzugt wird `downloadUrl`, sonst `url`.
-- Der Zielordner ist `downloads/<Sendungstitel>/`. Der Pfad ist an den
-  Speicherort des Skripts gebunden, nicht an das aktuelle Arbeitsverzeichnis.
+- Der Zielordner ist `downloads/<Sendungstitel>/` im aktuellen
+  Arbeitsverzeichnis. Das gilt auch für die fertigen Builds.
 - Der Dateiname lautet `YYYY-MM-DD - <Folgentitel>.mp3`; ohne Datum entfällt
   das Datum. Ungültige Zeichen werden ersetzt, der Titel wird auf 120 Zeichen
   gekürzt.
@@ -247,10 +247,10 @@ Unter Windows in einer Konsole:
 .\soundsdownloader-windows-x86_64.exe --help
 ```
 
-`abo.json` wird im aktuellen Arbeitsverzeichnis gesucht bzw. angelegt.
-`downloads/` entsteht neben der ausführbaren Datei. Am einfachsten die
-Executable in einen eigenen Ordner legen und dort starten. Die Dateien sind
-nicht signiert; Windows SmartScreen kann deshalb warnen.
+`abo.json` und `downloads/` beziehen sich auf das aktuelle
+Arbeitsverzeichnis. Am einfachsten die Executable in einen eigenen Ordner
+legen und dort starten. Die Dateien sind nicht signiert; Windows SmartScreen
+kann deshalb warnen.
 
 ### Klonen und virtuelle Umgebung anlegen
 
@@ -300,8 +300,8 @@ python soundsdownloader.py --list
 python soundsdownloader.py --download
 ```
 
-Die Downloads landen im Projektordner unter `downloads/`. Dieses Verzeichnis
-wird von Git ignoriert.
+Die Downloads landen im aktuellen Arbeitsverzeichnis unter `downloads/`.
+Dieses Verzeichnis wird von Git ignoriert.
 
 ### Release-Build lokal erstellen
 

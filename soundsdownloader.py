@@ -16,9 +16,9 @@ Beispiel:
 Mit ``--add`` werden die Treffer zusaetzlich in eine Abo-Liste geschrieben
 (Standard: ``abo.json``). Der Suchbegriff muss dabei vor ``--add`` stehen.
 Mit ``--download`` werden die Episoden aller Podcasts aus der Abo-Liste
-heruntergeladen, je Podcast in einen Unterordner von ``downloads/``. Die
-Downloads laufen parallel: CPU-Threads / 2, maximal 4 (mit ``--jobs``
-anpassbar, ebenfalls gedeckelt auf 4).
+heruntergeladen, je Podcast in einen Unterordner von ``downloads/`` im
+aktuellen Arbeitsverzeichnis. Die Downloads laufen parallel: CPU-Threads / 2,
+maximal 4 (mit ``--jobs`` anpassbar, ebenfalls gedeckelt auf 4).
 
 Die API sucht unscharf und liefert daher auch Sendungen, deren Titel nicht
 zum Suchbegriff passt. Standardmaessig werden nur Treffer angezeigt, deren
@@ -52,13 +52,6 @@ DOWNLOAD_TIMEOUT = 60
 DOWNLOAD_ATTEMPTS = 3
 API_ATTEMPTS = 3
 MAX_DOWNLOAD_WORKERS = 4
-
-
-def application_dir() -> Path:
-    """Verzeichnis für Laufzeitdaten neben Skript bzw. ausführbarer Datei."""
-    if getattr(sys, "frozen", False):
-        return Path(sys.executable).resolve().parent
-    return Path(__file__).resolve().parent
 
 
 # Fuellwoerter, die bei der Titelpruefung ignoriert werden. Dadurch passen
@@ -565,7 +558,7 @@ def run_downloads(
     workers: int | None = None,
 ) -> int:
     """Laedt alle Podcasts aus der Abo-Liste nach ``downloads/`` herunter."""
-    base_dir = base_dir or application_dir() / DEFAULT_DOWNLOAD_DIR
+    base_dir = base_dir or Path(DEFAULT_DOWNLOAD_DIR)
     base_dir.mkdir(parents=True, exist_ok=True)
     workers = workers or download_worker_count()
 
@@ -652,7 +645,7 @@ def build_parser() -> argparse.ArgumentParser:
             "\n"
             "soundsdownloader durchsucht die ARD Audiothek, verwaltet eine Abo-Liste\n"
             "(Standard: abo.json) und lädt alle Folgen der abonnierten\n"
-            "Sendungen nach downloads/."
+            "Sendungen nach downloads/ im aktuellen Verzeichnis."
         ),
         epilog=(
             "Beispiele:\n"

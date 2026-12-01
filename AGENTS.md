@@ -29,8 +29,8 @@ abonnierten Sendungen nach `downloads/`.
   Downloads über `.part`-Dateien, Überspringen vorhandener Folgen.
 - Dateien werden atomar geschrieben (temporäre Datei + `os.replace`).
 - CLI-Ausgaben, Fehlermeldungen und Dokumentation auf Deutsch halten.
-- Pfade für Laufzeitdaten müssen auch in PyInstaller-Builds funktionieren:
-  `application_dir()` verwendet `sys.executable`, wenn `sys.frozen` gesetzt ist.
+- Laufzeitdaten (`abo.json`, `downloads/`) liegen im aktuellen
+  Arbeitsverzeichnis. Das funktioniert auch in PyInstaller-Builds.
 - `downloads/`, `.venv/`, `__pycache__/`, `build/`, `dist/` und `*.spec` nicht
   committen.
 

@@ -50,9 +50,9 @@ Seite mehr vorhanden ist.
 ### Requirement: Zielstruktur
 
 Die Folgen SHALL unter `downloads/<Sendungstitel>/` gespeichert werden. Das
-Verzeichnis `downloads/` liegt neben dem Skript bzw. neben der ausführbaren
-Datei. Dateinamen enthalten nach Möglichkeit das Veröffentlichungsdatum im
-Format `<JJJJ-MM-TT> - <Titel>.mp3`.
+Verzeichnis `downloads/` liegt im aktuellen Arbeitsverzeichnis. Dateinamen
+enthalten nach Möglichkeit das Veröffentlichungsdatum im Format
+`<JJJJ-MM-TT> - <Titel>.mp3`.
 
 #### Scenario: Folge mit Datum
 
@@ -63,6 +63,12 @@ Format `<JJJJ-MM-TT> - <Titel>.mp3`.
 
 - **WHEN** eine Folge kein gültiges Veröffentlichungsdatum besitzt
 - **THEN** lautet der Dateiname `<Titel>.mp3`
+
+#### Scenario: Start aus einem anderen Verzeichnis
+
+- **WHEN** `--download` aus einem Verzeichnis gestartet wird, das nicht dem
+  Speicherort des Skripts entspricht
+- **THEN** wird `downloads/` in diesem Arbeitsverzeichnis angelegt
 
 #### Scenario: Ungültige Zeichen im Namen
 
