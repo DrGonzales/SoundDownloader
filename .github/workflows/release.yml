@@ -25,9 +25,9 @@ jobs:
       matrix:
         include:
           - os: ubuntu-22.04
-            artifact: podi-linux-x86_64
+            artifact: soundsdownloader-linux-x86_64
           - os: windows-2022
-            artifact: podi-windows-x86_64
+            artifact: soundsdownloader-windows-x86_64
 
     steps:
       - name: Repository auschecken
@@ -51,31 +51,31 @@ jobs:
           --clean
           --noconfirm
           --onefile
-          --name podi
+          --name soundsdownloader
           soundsdownloader.py
 
       - name: Linux-Binary testen
         if: runner.os == 'Linux'
-        run: ./dist/podi --help > /dev/null
+        run: ./dist/soundsdownloader --help > /dev/null
 
       - name: Windows-Binary testen
         if: runner.os == 'Windows'
         shell: pwsh
-        run: .\dist\podi.exe --help | Out-Null
+        run: .\dist\soundsdownloader.exe --help | Out-Null
 
       - name: Linux-Binary bereitstellen
         if: runner.os == 'Linux'
         run: |
           mkdir -p release
-          cp dist/podi release/podi-linux-x86_64
-          chmod +x release/podi-linux-x86_64
+          cp dist/soundsdownloader release/soundsdownloader-linux-x86_64
+          chmod +x release/soundsdownloader-linux-x86_64
 
       - name: Windows-Binary bereitstellen
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path release | Out-Null
-          Copy-Item -Path dist/podi.exe -Destination release/podi-windows-x86_64.exe
+          Copy-Item -Path dist/soundsdownloader.exe -Destination release/soundsdownloader-windows-x86_64.exe
 
       - name: Build-Artefakt hochladen
         uses: actions/upload-artifact@v7
@@ -99,11 +99,24 @@ jobs:
           path: release
           merge-multiple: true
 
+      - name: Veraltete Release-Assets entfernen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          assets=$(gh release view main-latest --json assets --jq '.assets[].name' 2>/dev/null || true)
+          for asset in $assets; do
+            case "$asset" in
+              podi-linux-*|podi-windows-*)
+                gh release delete-asset main-latest "$asset" --yes
+                ;;
+            esac
+          done
+
       - name: Prüfsummen erzeugen
         run: |
           cd release
           ls -l
-          sha256sum podi-linux-x86_64 podi-windows-x86_64.exe > SHA256SUMS
+          sha256sum soundsdownloader-linux-x86_64 soundsdownloader-windows-x86_64.exe > SHA256SUMS
 
       - name: Release veröffentlichen
         uses: softprops/action-gh-release@v3
@@ -119,27 +132,27 @@ jobs:
 
             **Downloads**
 
-            - `podi-linux-x86_64` (Linux x86_64)
-            - `podi-windows-x86_64.exe` (Windows x86_64)
+            - `soundsdownloader-linux-x86_64` (Linux x86_64)
+            - `soundsdownloader-windows-x86_64.exe` (Windows x86_64)
             - `SHA256SUMS` (Prüfsummen)
 
             Unter Linux nach dem Download ausführbar machen:
 
             ```bash
-            chmod +x podi-linux-x86_64
-            ./podi-linux-x86_64 --help
+            chmod +x soundsdownloader-linux-x86_64
+            ./soundsdownloader-linux-x86_64 --help
             ```
 
             Unter Windows die `.exe` herunterladen und in einer Konsole starten:
 
             ```powershell
-            .\podi-windows-x86_64.exe --help
+            .\soundsdownloader-windows-x86_64.exe --help
             ```
           prerelease: true
           make_latest: false
           overwrite_files: true
           fail_on_unmatched_files: true
           files: |
-            release/podi-linux-x86_64
-            release/podi-windows-x86_64.exe
+            release/soundsdownloader-linux-x86_64
+            release/soundsdownloader-windows-x86_64.exe
             release/SHA256SUMS

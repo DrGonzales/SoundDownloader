@@ -216,8 +216,8 @@ Actions gebaut und als unversionierter Vorab-Build im Release `main-latest`
 unter [GitHub Releases](https://github.com/DrGonzales/SoundDownloader/releases)
 bereitgestellt:
 
-- `podi-linux-x86_64` (Linux, x86_64)
-- `podi-windows-x86_64.exe` (Windows, x86_64)
+- `soundsdownloader-linux-x86_64` (Linux, x86_64)
+- `soundsdownloader-windows-x86_64.exe` (Windows, x86_64)
 - `SHA256SUMS` (Prüfsummen)
 
 Die Builds werden bei Änderungen an `soundsdownloader.py` auf `main`
@@ -226,14 +226,14 @@ aktualisiert. Für die Ausführung ist keine Python-Installation nötig.
 Unter Linux:
 
 ```bash
-chmod +x podi-linux-x86_64
-./podi-linux-x86_64 --help
+chmod +x soundsdownloader-linux-x86_64
+./soundsdownloader-linux-x86_64 --help
 ```
 
 Unter Windows in einer Konsole:
 
 ```powershell
-.\podi-windows-x86_64.exe --help
+.\soundsdownloader-windows-x86_64.exe --help
 ```
 
 `abo.json` wird im aktuellen Arbeitsverzeichnis gesucht bzw. angelegt.
@@ -300,10 +300,11 @@ Die Pipeline nutzt PyInstaller. Lokal lässt sich derselbe Build erzeugen:
 source .venv/bin/activate
 pip install -r requirements-build.txt
 
-pyinstaller --clean --noconfirm --onefile --name podi soundsdownloader.py
+pyinstaller --clean --noconfirm --onefile --name soundsdownloader soundsdownloader.py
 ```
 
-Das Ergebnis liegt unter `dist/podi` (Linux) bzw. `dist\podi.exe` (Windows).
+Das Ergebnis liegt unter `dist/soundsdownloader` (Linux) bzw.
+`dist\soundsdownloader.exe` (Windows).
 `build/`, `dist/` und `*.spec` werden nicht committet.
 
 ### Aktualisieren
