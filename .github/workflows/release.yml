@@ -44,6 +44,14 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-build.txt
 
+      - name: Unit-Tests ausführen
+        run: python -m unittest discover -s tests
+
+      - name: Version aus Tag setzen
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: sed -i "s/^__version__ = .*/__version__ = \"${GITHUB_REF_NAME#v}\"/" soundsdownloader.py
+
       - name: Executable bauen
         run: >
           pyinstaller
