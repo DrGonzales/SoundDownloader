@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
-"""Suche Podcasts in der ARD Audiothek und liste ihre Titel.
+"""Podcasts in der ARD Audiothek suchen, merken und herunterladen.
 
-Nur die Suche: Es werden Sendungen (ProgramSets) gesucht und deren Titel
-ausgegeben. Episoden werden in diesem Modul noch nicht geladen.
+Es werden Sendungen (ProgramSets) gesucht, in einer Abo-Liste gespeichert und
+alle Folgen der abonnierten Sendungen heruntergeladen.
 
 Beispiel:
-    .venv/bin/python soundsdownloader.py "Tatort"
-    .venv/bin/python soundsdownloader.py "Kein Mucks" --limit 5
-    .venv/bin/python soundsdownloader.py "Krimi" --json
-    .venv/bin/python soundsdownloader.py "Tatort" --add
-    .venv/bin/python soundsdownloader.py "Tatort" --add meine_abos.json
-    .venv/bin/python soundsdownloader.py --download
-    .venv/bin/python soundsdownloader.py --download meine_abos.json
+    soundsdownloader "Tatort"
+    soundsdownloader "Kein Mucks" --limit 5
+    soundsdownloader "Krimi" --json
+    soundsdownloader "Tatort" --add
+    soundsdownloader "Tatort" --add meine_abos.json
+    soundsdownloader --list
+    soundsdownloader --remove 3
+    soundsdownloader --download
+    soundsdownloader --download meine_abos.json
 
 Mit ``--add`` werden die Treffer zusaetzlich in eine Abo-Liste geschrieben
 (Standard: ``abo.json``). Der Suchbegriff muss dabei vor ``--add`` stehen.
@@ -28,6 +30,7 @@ Titel alle Suchwoerter enthaelt. ``--fuzzy`` schaltet diese Pruefung ab.
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import re
@@ -427,6 +430,20 @@ def episode_filename(episode: Episode) -> str:
     return f"{title}.mp3"
 
 
+def unique_destination(destination: Path, episode: Episode, used: set[Path]) -> Path:
+    """Liefert einen noch nicht vergebenen Zielpfad.
+
+    Haben zwei Folgen denselben Dateinamen, erhaelt die spaetere die
+    Folgen-ID als Suffix, damit parallele Downloads nicht kollidieren.
+    """
+    candidate = destination
+    if candidate in used:
+        suffix = safe_filename(episode.id) or "dup"
+        candidate = destination.with_name(f"{destination.stem} [{suffix}]{destination.suffix}")
+    used.add(candidate)
+    return candidate
+
+
 def fetch_program_episodes(program_id: str) -> tuple[str | None, list[Episode]]:
     """Laedt alle Episoden einer Sendung (mit Pagination)."""
     episodes: list[Episode] = []
@@ -461,7 +478,11 @@ def download_worker_count() -> int:
 
 
 def download_file(url: str, destination: Path) -> None:
-    """Laedt eine Datei atomar herunter (Temp-Datei + os.replace)."""
+    """Laedt eine Datei atomar herunter (Temp-Datei + os.replace).
+
+    Temporaere Fehler (Netzwerk, Timeout, abgebrochene Uebertragung, 408/429/5xx)
+    werden wiederholt, andere HTTP-Fehler (z. B. 404) nicht.
+    """
     destination.parent.mkdir(parents=True, exist_ok=True)
     temp_path = destination.with_name(f"{destination.name}.part")
     last_error: Exception | None = None
@@ -474,11 +495,17 @@ def download_file(url: str, destination: Path) -> None:
                     shutil.copyfileobj(response, handle, length=1024 * 256)
             os.replace(temp_path, destination)
             return
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        except urllib.error.HTTPError as exc:
             last_error = exc
+            if exc.code not in RETRYABLE_HTTP_CODES:
+                break
+        except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError) as exc:
+            last_error = exc
+        finally:
             temp_path.unlink(missing_ok=True)
-            if attempt < DOWNLOAD_ATTEMPTS:
-                time.sleep(2 ** (attempt - 1))
+
+        if attempt < DOWNLOAD_ATTEMPTS:
+            time.sleep(2 ** (attempt - 1))
 
     raise DownloadError(f"{url}: {last_error}") from last_error
 
@@ -511,12 +538,15 @@ def download_podcast(
     stats = DownloadStats()
 
     pending: list[tuple[Episode, Path]] = []
+    used_destinations: set[Path] = set()
     for episode in episodes:
         if not episode.audio_url:
             stats.skipped += 1
             continue
 
-        destination = folder / episode_filename(episode)
+        destination = unique_destination(
+            folder / episode_filename(episode), episode, used_destinations
+        )
         if destination.exists():
             stats.skipped += 1
             continue
@@ -559,7 +589,6 @@ def run_downloads(
 ) -> int:
     """Laedt alle Podcasts aus der Abo-Liste nach ``downloads/`` herunter."""
     base_dir = base_dir or Path(DEFAULT_DOWNLOAD_DIR)
-    base_dir.mkdir(parents=True, exist_ok=True)
     workers = workers or download_worker_count()
 
     if not subscriptions_path.exists():
@@ -593,7 +622,7 @@ def run_downloads(
 
         try:
             stats = download_podcast(program_id, entry.get("title"), base_dir, workers)
-        except ApiError as exc:
+        except (ApiError, OSError) as exc:
             label = entry.get("title") or program_id
             print(f"Fehler bei {label!r}: {exc}", file=sys.stderr)
             total.failed += 1
