@@ -34,8 +34,8 @@ import http.client
 import json
 import os
 import re
-import shutil
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -44,7 +44,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 API_URL = "https://api.ardaudiothek.de/graphql"
-USER_AGENT = "soundsdownloader/0.1"
+__version__ = "0.0.0-dev"
+USER_AGENT = f"soundsdownloader/{__version__}"
 DEFAULT_LIMIT = 10
 DEFAULT_TIMEOUT = 20
 DEFAULT_SUBSCRIPTIONS_FILE = "abo.json"
@@ -129,6 +130,17 @@ class Podcast:
             publisher=service.get("title"),
         )
 
+    @classmethod
+    def from_dict(cls, entry: dict) -> "Podcast":
+        """Baut einen Podcast aus einem Eintrag der Abo-Liste."""
+        return cls(
+            id=str(entry.get("id") or ""),
+            title=entry.get("title") or "(ohne Titel)",
+            episode_count=entry.get("episode_count"),
+            path=entry.get("path"),
+            publisher=entry.get("publisher"),
+        )
+
     def to_dict(self) -> dict:
         """Serialisierbare Form fuer JSON-Dateien und ``--json``."""
         return {
@@ -152,6 +164,22 @@ class DownloadError(RuntimeError):
     """Fehler beim Herunterladen einer Episode."""
 
 
+MIME_EXTENSIONS = {
+    "audio/mpeg": ".mp3",
+    "audio/mp4": ".m4a",
+    "audio/x-m4a": ".m4a",
+    "audio/aac": ".aac",
+    "audio/ogg": ".ogg",
+}
+DEFAULT_EXTENSION = ".mp3"
+
+
+def extension_for_mime(mime_type: str | None) -> str:
+    """Dateiendung zum MIME-Typ; unbekannt oder fehlend ergibt ``.mp3``."""
+    base = (mime_type or "").split(";")[0].strip().casefold()
+    return MIME_EXTENSIONS.get(base, DEFAULT_EXTENSION)
+
+
 @dataclass(frozen=True)
 class Episode:
     """Eine Episode mit optionaler Audio-URL."""
@@ -160,6 +188,7 @@ class Episode:
     title: str
     publish_date: str | None
     audio_url: str | None
+    mime_type: str | None = None
 
     @classmethod
     def from_node(cls, node: dict) -> "Episode":
@@ -174,6 +203,7 @@ class Episode:
             title=node.get("title") or "(ohne Titel)",
             publish_date=node.get("publishDate"),
             audio_url=(chosen.get("downloadUrl") or chosen.get("url")) if chosen else None,
+            mime_type=chosen.get("mimeType") if chosen else None,
         )
 
 
@@ -182,16 +212,46 @@ class DownloadStats:
     """Zaehlt die Ergebnisse eines Download-Laufs."""
 
     downloaded: int = 0
-    skipped: int = 0
+    skipped_existing: int = 0
+    skipped_unavailable: int = 0
     failed: int = 0
+
+    @property
+    def skipped(self) -> int:
+        return self.skipped_existing + self.skipped_unavailable
 
     def merge(self, other: "DownloadStats") -> None:
         self.downloaded += other.downloaded
-        self.skipped += other.skipped
+        self.skipped_existing += other.skipped_existing
+        self.skipped_unavailable += other.skipped_unavailable
         self.failed += other.failed
+
+    def summary(self) -> str:
+        return (
+            f"{self.downloaded} geladen, {self.skipped} übersprungen "
+            f"({self.skipped_existing} vorhanden, "
+            f"{self.skipped_unavailable} ohne Download), {self.failed} Fehler"
+        )
 
 
 RETRYABLE_HTTP_CODES = {408, 425, 429, 500, 502, 503, 504}
+
+# Wird bei Strg+C gesetzt, damit laufende Downloads sofort abbrechen.
+CANCEL_EVENT = threading.Event()
+
+
+class DownloadCancelled(Exception):
+    """Der Benutzer hat den Lauf abgebrochen."""
+
+
+def copy_stream(source, target, chunk_size: int = 1024 * 256) -> None:
+    """Kopiert ``source`` nach ``target`` und bricht bei Abbruchwunsch ab."""
+    while chunk := source.read(chunk_size):
+        if CANCEL_EVENT.is_set():
+            raise DownloadCancelled()
+        target.write(chunk)
+    if CANCEL_EVENT.is_set():
+        raise DownloadCancelled()
 
 
 def graphql(query: str, variables: dict, *, timeout: int = DEFAULT_TIMEOUT) -> dict:
@@ -235,7 +295,7 @@ def graphql(query: str, variables: dict, *, timeout: int = DEFAULT_TIMEOUT) -> d
     try:
         body = json.loads(raw)
     except json.JSONDecodeError as exc:
-        raise ApiError(f"Antwort ist kein gueltiges JSON: {exc}") from exc
+        raise ApiError(f"Antwort ist kein gültiges JSON: {exc}") from exc
 
     if errors := body.get("errors"):
         messages = "; ".join(err.get("message", "unbekannt") for err in errors)
@@ -288,20 +348,13 @@ def load_subscriptions(path: Path) -> list[dict]:
     try:
         data = json.loads(raw)
     except json.JSONDecodeError as exc:
-        raise SubscriptionError(f"{path} enthaelt kein gueltiges JSON: {exc}") from exc
+        raise SubscriptionError(f"{path} enthält kein gültiges JSON: {exc}") from exc
 
     if not isinstance(data, list):
         raise SubscriptionError(f"{path} muss eine JSON-Liste enthalten.")
     if not all(isinstance(entry, dict) for entry in data):
         raise SubscriptionError(f"{path} muss eine Liste von JSON-Objekten enthalten.")
     return data
-
-
-def find_existing_subscriptions(podcasts: list[Podcast], path: Path) -> list[Podcast]:
-    """Gibt die Podcasts zurueck, die bereits in der Abo-Liste stehen."""
-    existing = load_subscriptions(path)
-    known_ids = {str(entry.get("id")) for entry in existing if entry.get("id") is not None}
-    return [podcast for podcast in podcasts if podcast.id in known_ids]
 
 
 def save_subscriptions(path: Path, subscriptions: list[dict]) -> None:
@@ -318,7 +371,9 @@ def save_subscriptions(path: Path, subscriptions: list[dict]) -> None:
         raise SubscriptionError(f"{path} kann nicht geschrieben werden: {exc}") from exc
 
 
-def add_subscriptions(podcasts: list[Podcast], path: Path) -> tuple[int, int]:
+def add_subscriptions(
+    podcasts: list[Podcast], path: Path
+) -> tuple[list[Podcast], list[Podcast]]:
     """Fuegt neue Podcasts zur Abo-Liste hinzu.
 
     Bereits vorhandene IDs werden uebersprungen, damit mehrfaches ``--add``
@@ -327,19 +382,19 @@ def add_subscriptions(podcasts: list[Podcast], path: Path) -> tuple[int, int]:
     existing = load_subscriptions(path)
     known_ids = {str(entry.get("id")) for entry in existing if entry.get("id") is not None}
 
-    new_entries: list[dict] = []
-    duplicates = 0
+    added: list[Podcast] = []
+    duplicates: list[Podcast] = []
     for podcast in podcasts:
         if podcast.id in known_ids:
-            duplicates += 1
+            duplicates.append(podcast)
             continue
         known_ids.add(podcast.id)
-        new_entries.append(podcast.to_dict())
+        added.append(podcast)
 
-    if new_entries:
-        save_subscriptions(path, existing + new_entries)
+    if added:
+        save_subscriptions(path, existing + [podcast.to_dict() for podcast in added])
 
-    return len(new_entries), duplicates
+    return added, duplicates
 
 
 def list_subscriptions(path: Path) -> int:
@@ -354,15 +409,9 @@ def list_subscriptions(path: Path) -> int:
         print(f"Die Abo-Liste {path} ist leer.")
         return 0
 
-    print(f"Abo-Liste {path}: {len(subscriptions)} Eintraege")
+    print(f"Abo-Liste {path}: {len(subscriptions)} Einträge")
     for index, entry in enumerate(subscriptions, start=1):
-        podcast = Podcast(
-            id=str(entry.get("id") or ""),
-            title=entry.get("title") or "(ohne Titel)",
-            episode_count=entry.get("episode_count"),
-            path=entry.get("path"),
-            publisher=entry.get("publisher"),
-        )
+        podcast = Podcast.from_dict(entry)
         print(format_podcast(podcast, index))
     print("\nEintrag entfernen: soundsdownloader --remove NUMMER")
     return 0
@@ -382,8 +431,8 @@ def remove_subscription(path: Path, number: int) -> int:
 
     if number < 1 or number > len(subscriptions):
         print(
-            f"Fehler: Nummer {number} ist ungueltig. "
-            f"Gueltig sind 1 bis {len(subscriptions)}.",
+            f"Fehler: Nummer {number} ist ungültig. "
+            f"Gültig sind 1 bis {len(subscriptions)}.",
             file=sys.stderr,
         )
         return 2
@@ -424,10 +473,11 @@ def safe_filename(name: str, *, max_length: int = 120) -> str:
 def episode_filename(episode: Episode) -> str:
     """Baut den Dateinamen einer Episode, z. B. '2026-11-09 - Titel.mp3'."""
     title = safe_filename(episode.title)
+    extension = extension_for_mime(episode.mime_type)
     date = (episode.publish_date or "")[:10]
     if re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
-        return f"{date} - {title}.mp3"
-    return f"{title}.mp3"
+        return f"{date} - {title}{extension}"
+    return f"{title}{extension}"
 
 
 def unique_destination(destination: Path, episode: Episode, used: set[Path]) -> Path:
@@ -488,11 +538,13 @@ def download_file(url: str, destination: Path) -> None:
     last_error: Exception | None = None
 
     for attempt in range(1, DOWNLOAD_ATTEMPTS + 1):
+        if CANCEL_EVENT.is_set():
+            raise DownloadCancelled()
         try:
             request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
             with urllib.request.urlopen(request, timeout=DOWNLOAD_TIMEOUT) as response:
                 with temp_path.open("wb") as handle:
-                    shutil.copyfileobj(response, handle, length=1024 * 256)
+                    copy_stream(response, handle)
             os.replace(temp_path, destination)
             return
         except urllib.error.HTTPError as exc:
@@ -518,6 +570,8 @@ def _download_episode(episode: Episode, destination: Path) -> bool:
     try:
         download_file(episode.audio_url, destination)
         return True
+    except DownloadCancelled:
+        return False
     except Exception as exc:
         print(f"  Fehler bei {episode.title!r}: {exc}", file=sys.stderr)
         return False
@@ -541,14 +595,14 @@ def download_podcast(
     used_destinations: set[Path] = set()
     for episode in episodes:
         if not episode.audio_url:
-            stats.skipped += 1
+            stats.skipped_unavailable += 1
             continue
 
         destination = unique_destination(
             folder / episode_filename(episode), episode, used_destinations
         )
         if destination.exists():
-            stats.skipped += 1
+            stats.skipped_existing += 1
             continue
 
         pending.append((episode, destination))
@@ -559,12 +613,15 @@ def download_podcast(
 
     if worker_count == 1:
         for episode, destination in pending:
+            if CANCEL_EVENT.is_set():
+                break
             if _download_episode(episode, destination):
                 stats.downloaded += 1
             else:
                 stats.failed += 1
     else:
-        with ThreadPoolExecutor(max_workers=worker_count) as executor:
+        executor = ThreadPoolExecutor(max_workers=worker_count)
+        try:
             futures = [
                 executor.submit(_download_episode, episode, destination)
                 for episode, destination in pending
@@ -574,11 +631,14 @@ def download_podcast(
                     stats.downloaded += 1
                 else:
                     stats.failed += 1
+        except KeyboardInterrupt:
+            CANCEL_EVENT.set()
+            executor.shutdown(wait=True, cancel_futures=True)
+            raise
+        else:
+            executor.shutdown()
 
-    print(
-        f"  {stats.downloaded} geladen, {stats.skipped} uebersprungen, "
-        f"{stats.failed} Fehler"
-    )
+    print(f"  {stats.summary()}")
     return stats
 
 
@@ -594,7 +654,7 @@ def run_downloads(
     if not subscriptions_path.exists():
         print(
             f"Fehler: {subscriptions_path} nicht gefunden. "
-            "Mit --add zuerst Podcasts hinzufuegen.",
+            "Mit --add zuerst Podcasts hinzufügen.",
             file=sys.stderr,
         )
         return 1
@@ -629,10 +689,7 @@ def run_downloads(
             continue
         total.merge(stats)
 
-    print(
-        f"\nFertig: {total.downloaded} heruntergeladen, {total.skipped} "
-        f"uebersprungen, {total.failed} Fehler ({podcast_count} Podcasts)."
-    )
+    print(f"\nFertig: {total.summary()} ({podcast_count} Podcasts).")
     return 1 if total.failed else 0
 
 
@@ -784,6 +841,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     general = parser.add_argument_group("Allgemein")
     general.add_argument(
+        "--version",
+        action="version",
+        version=f"soundsdownloader {__version__}",
+        help="Version anzeigen und beenden.",
+    )
+    general.add_argument(
         "-h", "--help",
         action="help",
         help="diese Hilfe anzeigen und beenden.",
@@ -793,52 +856,50 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = build_parser()
-    if argv is None:
-        argv = sys.argv[1:]
-    if not argv:
-        parser.print_help()
-        return 0
-    args = parser.parse_args(argv)
+    try:
+        return _main(argv)
+    except KeyboardInterrupt:
+        print("\nAbgebrochen.", file=sys.stderr)
+        return 130
 
-    if args.remove is not None:
-        if args.term:
-            parser.error("--remove kann nicht mit einem Suchbegriff kombiniert werden.")
-        if args.list is not None:
-            parser.error("--remove und --list koennen nicht kombiniert werden.")
-        if args.add is not None or args.download is not None:
-            parser.error("--remove kann nicht mit --add oder --download kombiniert werden.")
-        if args.json or args.fuzzy:
-            parser.error("--remove kann nicht mit --json oder --fuzzy kombiniert werden.")
-        if args.jobs:
-            parser.error("--jobs ist nur mit --download erlaubt.")
-        return remove_subscription(Path(args.abo or DEFAULT_SUBSCRIPTIONS_FILE), args.remove)
 
+def _check_remove(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    if args.term:
+        parser.error("--remove kann nicht mit einem Suchbegriff kombiniert werden.")
     if args.list is not None:
-        if args.term:
-            parser.error("--list kann nicht mit einem Suchbegriff kombiniert werden.")
-        if args.add is not None or args.download is not None:
-            parser.error("--list kann nicht mit --add oder --download kombiniert werden.")
-        if args.json or args.fuzzy:
-            parser.error("--list kann nicht mit --json oder --fuzzy kombiniert werden.")
-        if args.jobs:
-            parser.error("--jobs ist nur mit --download erlaubt.")
-        return list_subscriptions(Path(args.abo or args.list))
+        parser.error("--remove und --list können nicht kombiniert werden.")
+    if args.add is not None or args.download is not None:
+        parser.error("--remove kann nicht mit --add oder --download kombiniert werden.")
+    if args.json or args.fuzzy:
+        parser.error("--remove kann nicht mit --json oder --fuzzy kombiniert werden.")
+    if args.jobs:
+        parser.error("--jobs ist nur mit --download erlaubt.")
 
-    if args.download is not None:
-        if args.term:
-            parser.error("--download kann nicht mit einem Suchbegriff kombiniert werden.")
-        if args.add is not None:
-            parser.error("--download und --add koennen nicht kombiniert werden.")
-        if args.json:
-            parser.error("--download kann nicht mit --json kombiniert werden.")
-        if args.jobs < 0:
-            parser.error("--jobs darf nicht negativ sein.")
-        return run_downloads(Path(args.download), workers=args.jobs or None)
 
-    if not args.term:
-        parser.error("Suchbegriff fehlt (oder --download/--list/--remove verwenden).")
+def _check_list(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    if args.term:
+        parser.error("--list kann nicht mit einem Suchbegriff kombiniert werden.")
+    if args.add is not None or args.download is not None:
+        parser.error("--list kann nicht mit --add oder --download kombiniert werden.")
+    if args.json or args.fuzzy:
+        parser.error("--list kann nicht mit --json oder --fuzzy kombiniert werden.")
+    if args.jobs:
+        parser.error("--jobs ist nur mit --download erlaubt.")
 
+
+def _check_download(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    if args.term:
+        parser.error("--download kann nicht mit einem Suchbegriff kombiniert werden.")
+    if args.add is not None:
+        parser.error("--download und --add können nicht kombiniert werden.")
+    if args.json:
+        parser.error("--download kann nicht mit --json kombiniert werden.")
+    if args.jobs < 0:
+        parser.error("--jobs darf nicht negativ sein.")
+
+
+def run_search(args: argparse.Namespace) -> int:
+    """Sucht Podcasts und fuegt sie auf Wunsch zur Abo-Liste hinzu."""
     if args.limit < 1:
         print("Fehler: --limit muss mindestens 1 sein.", file=sys.stderr)
         return 2
@@ -879,38 +940,25 @@ def main(argv: list[str] | None = None) -> int:
 
     added_message: str | None = None
     duplicate_message: str | None = None
+    all_existing = False
     if args.add is not None:
         subscriptions_path = Path(args.add)
         try:
-            already = find_existing_subscriptions(podcasts, subscriptions_path)
+            added, already = add_subscriptions(podcasts, subscriptions_path)
         except SubscriptionError as exc:
             print(f"Fehler: {exc}", file=sys.stderr)
             return 1
 
+        all_existing = not added and bool(already)
         if already:
-            if len(already) == 1:
-                duplicate_message = (
-                    f"Hinweis: {already[0].title!r} ist bereits in "
-                    f"{subscriptions_path} vorhanden - nichts hinzugefuegt."
-                )
-            else:
-                lines = [
-                    f"Hinweis: {len(already)} Podcasts sind bereits in "
-                    f"{subscriptions_path} vorhanden - nichts hinzugefuegt:"
-                ]
-                lines.extend(f"  - {podcast.title}" for podcast in already)
-                duplicate_message = "\n".join(lines)
-        else:
-            try:
-                new_count, duplicate_count = add_subscriptions(podcasts, subscriptions_path)
-            except SubscriptionError as exc:
-                print(f"Fehler: {exc}", file=sys.stderr)
-                return 1
-
-            added_message = f"{new_count} Podcast(s) zu {subscriptions_path} hinzugefuegt"
-            if duplicate_count:
-                added_message += f" ({duplicate_count} bereits vorhanden)"
-            added_message += "."
+            lines = [
+                f"Hinweis: {len(already)} Podcast(s) bereits in "
+                f"{subscriptions_path} vorhanden:"
+            ]
+            lines.extend(f"  - {podcast.title}" for podcast in already)
+            duplicate_message = "\n".join(lines)
+        if added:
+            added_message = f"{len(added)} Podcast(s) zu {subscriptions_path} hinzugefügt."
 
     if args.json:
         json.dump([p.to_dict() for p in podcasts], sys.stdout, ensure_ascii=False, indent=2)
@@ -923,7 +971,7 @@ def main(argv: list[str] | None = None) -> int:
             print(added_message, file=sys.stderr)
         return 0
 
-    if duplicate_message:
+    if all_existing and duplicate_message:
         print(duplicate_message)
         return 0
 
@@ -934,7 +982,35 @@ def main(argv: list[str] | None = None) -> int:
         print(hidden_message)
     if added_message:
         print(added_message)
+    if duplicate_message:
+        print(duplicate_message)
     return 0
+
+
+def _main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    if argv is None:
+        argv = sys.argv[1:]
+    if not argv:
+        parser.print_help()
+        return 0
+    args = parser.parse_args(argv)
+
+    if args.remove is not None:
+        _check_remove(parser, args)
+        return remove_subscription(Path(args.abo or DEFAULT_SUBSCRIPTIONS_FILE), args.remove)
+
+    if args.list is not None:
+        _check_list(parser, args)
+        return list_subscriptions(Path(args.abo or args.list))
+
+    if args.download is not None:
+        _check_download(parser, args)
+        return run_downloads(Path(args.download), workers=args.jobs or None)
+
+    if not args.term:
+        parser.error("Suchbegriff fehlt (oder --download/--list/--remove verwenden).")
+    return run_search(args)
 
 
 if __name__ == "__main__":

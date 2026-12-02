@@ -30,7 +30,7 @@ Weitere Eigenschaften:
 Die heruntergeladenen Dateien landen unter:
 
 ```text
-downloads/<Sendungstitel>/<YYYY-MM-DD> - <Folgentitel>.mp3
+downloads/<Sendungstitel>/<YYYY-MM-DD> - <Folgentitel>.<Endung>
 ```
 
 `soundsdownloader` lädt ausschließlich Inhalte, die die ARD Audiothek über
@@ -65,6 +65,7 @@ python soundsdownloader.py --help
 | `--abo DATEI` | Abo-Datei für `--list` und `--remove`. Standard: `abo.json`. |
 | `--download [DATEI]` | Alle Folgen der Abo-Liste nach `downloads/` herunterladen. Standarddatei: `abo.json`. |
 | `-j N`, `--jobs N` | Anzahl paralleler Downloads. Standard: `CPU-Threads / 2`, maximal 4. `0` bedeutet automatisch. |
+| `--version` | Version anzeigen und beenden. |
 | `-h`, `--help` | Hilfe anzeigen und beenden. |
 
 Nicht alle Optionen lassen sich kombinieren:
@@ -141,8 +142,9 @@ Beim Hinzufügen mit `--add`:
 
 - Die Treffer werden an die bestehende Liste angehängt.
 - Bereits vorhandene Podcasts werden anhand ihrer `id` erkannt.
-- Ist mindestens einer der ausgewählten Treffer schon vorhanden, wird die
-  Datei nicht verändert und `soundsdownloader` gibt einen Hinweis aus.
+- Neue Treffer werden hinzugefügt; bereits vorhandene werden nicht doppelt
+  eingetragen und mit Namen als vorhanden gemeldet. Sind alle Treffer schon
+  vorhanden, bleibt die Datei unverändert.
 - Die Datei wird atomar geschrieben (temporäre Datei + `os.replace`), damit sie
   bei einem Abbruch nicht beschädigt wird.
 
@@ -164,10 +166,13 @@ GraphQL-API (100 Folgen pro Seite, inklusive Pagination).
 - Bevorzugt wird `downloadUrl`, sonst `url`.
 - Der Zielordner ist `downloads/<Sendungstitel>/` im aktuellen
   Arbeitsverzeichnis. Das gilt auch für die fertigen Builds.
-- Der Dateiname lautet `YYYY-MM-DD - <Folgentitel>.mp3`; ohne Datum entfällt
-  das Datum. Ungültige Zeichen werden ersetzt, der Titel wird auf 120 Zeichen
-  gekürzt.
-- Existiert die Zieldatei bereits, wird die Folge übersprungen.
+- Der Dateiname lautet `YYYY-MM-DD - <Folgentitel>.<Endung>`; ohne Datum
+  entfällt das Datum. Die Endung folgt dem `mimeType` der Audioquelle
+  (`.mp3`, `.m4a`, `.aac`, `.ogg`; Standard `.mp3`). Ungültige Zeichen werden
+  ersetzt, der Titel wird auf 120 Zeichen gekürzt. Ergeben zwei Folgen denselben
+  Namen, erhält die spätere ihre ID als Suffix (`... [ID].mp3`).
+- Existiert die Zieldatei bereits, wird die Folge übersprungen. Die
+  Zusammenfassung trennt „vorhanden" und „ohne Download".
 - Mehrfach in der Abo-Liste stehende Podcast-IDs werden nur einmal geladen.
 
 Downloads laufen parallel. Die Standardzahl berechnet sich so:
@@ -189,8 +194,10 @@ maximal 4 begrenzt.
 
 Jeder Download wird zuerst als `.part`-Datei geschrieben und erst nach
 erfolgreichem Abschluss umbenannt. Bei einem Fehler wird die `.part`-Datei
-entfernt und der Download bis zu dreimal wiederholt. Ein fehlgeschlagener
-Download bricht den restlichen Lauf nicht ab.
+entfernt und der Download bis zu dreimal wiederholt; dauerhafte Fehler wie
+HTTP 404 werden nicht wiederholt. Ein fehlgeschlagener Download bricht den
+restlichen Lauf nicht ab. Mit Strg+C lässt sich der Lauf sauber abbrechen
+(Exit-Code `130`, keine `.part`-Dateien).
 
 ### 2.5 Exit-Codes
 
@@ -199,8 +206,17 @@ Download bricht den restlichen Lauf nicht ab.
 | `0`  | Erfolg, ggf. mit übersprungenen Folgen |
 | `1`  | API-, Abo- oder Download-Fehler |
 | `2`  | Ungültige Argumente, z. B. `--limit 0` oder eine ungültige Eintragsnummer |
+| `130` | Durch Strg+C abgebrochen |
 
-### 2.6 Releases
+### 2.6 Tests
+
+```bash
+python -m unittest discover -s tests
+```
+
+Die Tests nutzen nur die Standardbibliothek und benötigen kein Netzwerk.
+
+### 2.7 Releases
 
 Neben dem Start über Python stehen unter
 [GitHub Releases](https://github.com/DrGonzales/SoundDownloader/releases)
