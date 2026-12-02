@@ -50,7 +50,7 @@ jobs:
       - name: Version aus Tag setzen
         if: github.ref_type == 'tag'
         shell: bash
-        run: sed -i "s/^__version__ = .*/__version__ = \"${GITHUB_REF_NAME#v}\"/" soundsdownloader.py
+        run: sed -i "s/^__version__ = .*/__version__ = \"${GITHUB_REF_NAME#v}\"/" soundsdl/version.py
 
       - name: Executable bauen
         run: >
@@ -59,7 +59,7 @@ jobs:
           --noconfirm
           --onefile
           --name soundsdownloader
-          soundsdownloader.py
+          soundsdl/version.py
 
       - name: Linux-Binary testen
         if: runner.os == 'Linux'

@@ -9,7 +9,12 @@ Herunterladen von Podcasts aus der **ARD Audiothek**. Es durchsucht die
 GraphQL-API, verwaltet eine Abo-Liste (`abo.json`) und lädt alle Folgen der
 abonnierten Sendungen nach `downloads/`.
 
-- Einstiegspunkt: `soundsdownloader.py` (Python 3.10+, nur Standardbibliothek)
+- Einstiegspunkt: `soundsdownloader.py` (schlankes Startskript, Python 3.10+,
+  nur Standardbibliothek); die Logik liegt im Paket `soundsdl/`
+- Module in `soundsdl/`: `cli` (Argumente, Einstieg), `commands` (Suche, Abo-Anzeige),
+  `download`, `api`, `subscriptions`, `search`, `filenames`, `models`, `errors`,
+  `config`, `version`
+- Tests: `python -m unittest discover -s tests`
 - Abo-Liste: `abo.json`
 - Download-Ziel: `downloads/` (in `.gitignore`, nicht committen)
 - API-Dokumentation: `ard-audiothek-api.md`

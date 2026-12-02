@@ -39,7 +39,8 @@ beachten.
 
 ## 2. Wie arbeitet das Tool?
 
-Das Programm wird direkt über das Python-Skript gestartet:
+Das Programm wird direkt über das Python-Skript gestartet (alternativ
+`python -m soundsdl`):
 
 ```bash
 python soundsdownloader.py [SUCHBEGRIFF] [OPTIONEN]
@@ -215,6 +216,21 @@ python -m unittest discover -s tests
 ```
 
 Die Tests nutzen nur die Standardbibliothek und benötigen kein Netzwerk.
+
+Der Code ist im Paket `soundsdl/` nach Aufgaben getrennt; `soundsdownloader.py`
+ist nur das Startskript:
+
+| Modul | Aufgabe |
+|---|---|
+| `cli.py` | Argumente, Optionsprüfung, `main()` |
+| `commands.py` | Suche, Abo-Liste anzeigen und bearbeiten |
+| `download.py` | paralleler, atomarer, abbrechbarer Download |
+| `api.py` | GraphQL-Zugriff und Abruf der Folgen |
+| `subscriptions.py` | Abo-Datei lesen und schreiben |
+| `search.py` | Titelfilter für unscharfe Treffer |
+| `filenames.py` | Dateinamen und Endungen |
+| `models.py` | `Podcast`, `Episode`, `DownloadStats` |
+| `errors.py`, `config.py`, `version.py` | Ausnahmen, Konstanten, Version |
 
 ### 2.7 Releases
 
