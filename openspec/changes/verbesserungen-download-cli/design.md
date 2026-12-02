@@ -3,10 +3,13 @@
 ## Strg+C
 
 `main()` fängt `KeyboardInterrupt` ab, gibt „Abgebrochen." auf `stderr` aus
-und liefert 130. Der `ThreadPoolExecutor` wird bei Abbruch mit
-`shutdown(wait=False, cancel_futures=True)` beendet; noch nicht gestartete
-Downloads entfallen. Laufende Downloads löschen ihre `.part`-Datei im
-`finally` von `download_file`.
+und liefert 130. Beim Abbruch setzt `download_podcast` ein globales
+`CANCEL_EVENT` (`threading.Event`) und beendet den `ThreadPoolExecutor` mit
+`shutdown(wait=True, cancel_futures=True)`; noch nicht gestartete Downloads
+entfallen. Laufende Downloads prüfen das Event nach jedem gelesenen Block
+(`copy_stream`), brechen mit `DownloadCancelled` ab und löschen ihre
+`.part`-Datei im `finally` von `download_file`. Ohne das Event würde der
+Abbruch warten, bis alle laufenden Downloads fertig sind.
 
 ## Dateiendung
 
@@ -30,8 +33,9 @@ Download), 0 Fehler`.
 
 ## --version
 
-Modulkonstante `__version__ = "0.0.0-dev"`, im User-Agent verwendet. Der
-Release-Workflow ersetzt sie bei Tag-Builds per `sed` durch den Tag ohne `v`.
+Modulkonstante `__version__ = "0.0.0-dev"` in `soundsdl/version.py`, im
+User-Agent verwendet. Der Release-Workflow ersetzt sie bei Tag-Builds per
+`sed` durch den Tag ohne `v`.
 
 ## Alternativen
 

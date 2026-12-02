@@ -2,7 +2,7 @@
 
 ## Why
 
-Bei der Durchsicht von `soundsdownloader.py` sind mehrere Verhaltenslücken
+Bei der Durchsicht des Programmcodes sind mehrere Verhaltenslücken
 aufgefallen: Strg+C beendet Downloads unsauber, die Dateiendung ist immer
 `.mp3`, `--add` verwirft neue Treffer, sobald ein Treffer schon vorhanden ist,
 die Zusammenfassung vermischt zwei Arten von „übersprungen", und die Version
@@ -23,6 +23,7 @@ des Programms ist nicht abfragbar.
 ## Impact
 
 - Betroffene Specs: `download`, `cli-interface`
-- Betroffener Code: `soundsdownloader.py`, `.github/workflows/release.yml`
+- Betroffener Code: Paket `soundsdl/` (`cli`, `commands`, `download`, `filenames`,
+  `models`, `subscriptions`, `version`), `.github/workflows/release.yml`
 - Betroffene Doku: `README.md`
 - Keine neuen Abhängigkeiten
