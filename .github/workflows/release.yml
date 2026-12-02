@@ -44,6 +44,14 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-build.txt
 
+      - name: Unit-Tests ausführen
+        run: python -m unittest discover -s tests
+
+      - name: Version aus Tag setzen
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: sed -i "s/^__version__ = .*/__version__ = \"${GITHUB_REF_NAME#v}\"/" soundsdl/version.py
+
       - name: Executable bauen
         run: >
           pyinstaller
@@ -51,7 +59,7 @@ jobs:
           --noconfirm
           --onefile
           --name soundsdownloader
-          soundsdownloader.py
+          soundsdl/version.py
 
       - name: Linux-Binary testen
         if: runner.os == 'Linux'
