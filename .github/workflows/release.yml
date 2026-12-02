@@ -1,20 +1,19 @@
-name: Release Build
+name: Build und Release
 
 on:
   push:
     branches: [main]
-    paths:
-      - "soundsdownloader.py"
-      - "requirements-build.txt"
-      - ".github/workflows/release.yml"
+    tags: ["v*.*.*"]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-main
-  cancel-in-progress: false
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
   build:
@@ -87,6 +86,7 @@ jobs:
 
   release:
     name: Release veröffentlichen
+    if: github.ref_type == 'tag'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -99,32 +99,6 @@ jobs:
           path: release
           merge-multiple: true
 
-      - name: Vorherige Release-Assets entfernen
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          release_id=$(curl -fsSL \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/main-latest" \
-            | jq -r '.id // empty' || true)
-          if [ -z "$release_id" ]; then
-            echo "Noch kein Release vorhanden."
-            exit 0
-          fi
-
-          asset_ids=$(curl -fsSL \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/${release_id}/assets" \
-            | jq -r '.[].id')
-          for asset_id in $asset_ids; do
-            curl -fsSL -X DELETE \
-              -H "Authorization: Bearer $GH_TOKEN" \
-              -H "Accept: application/vnd.github+json" \
-              "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/assets/${asset_id}"
-          done
-
       - name: Prüfsummen erzeugen
         run: |
           cd release
@@ -134,36 +108,9 @@ jobs:
       - name: Release veröffentlichen
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: main-latest
-          target_commitish: ${{ github.sha }}
-          name: Unversionierter Build (main)
-          body: |
-            Automatischer, unversionierter Vorab-Build von `main`.
-
-            - Commit: `${{ github.sha }}`
-            - Workflow-Lauf: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-
-            **Downloads**
-
-            - `soundsdownloader-linux-x86_64` (Linux x86_64)
-            - `soundsdownloader-windows-x86_64.exe` (Windows x86_64)
-            - `SHA256SUMS` (Prüfsummen)
-
-            Unter Linux nach dem Download ausführbar machen:
-
-            ```bash
-            chmod +x soundsdownloader-linux-x86_64
-            ./soundsdownloader-linux-x86_64 --help
-            ```
-
-            Unter Windows die `.exe` herunterladen und in einer Konsole starten:
-
-            ```powershell
-            .\soundsdownloader-windows-x86_64.exe --help
-            ```
-          prerelease: true
-          make_latest: false
-          overwrite_files: true
+          name: ${{ github.ref_name }}
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
           fail_on_unmatched_files: true
           files: |
             release/soundsdownloader-linux-x86_64

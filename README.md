@@ -204,8 +204,8 @@ Download bricht den restlichen Lauf nicht ab.
 
 Neben dem Start über Python stehen unter
 [GitHub Releases](https://github.com/DrGonzales/SoundDownloader/releases)
-fertige, unversionierte Vorab-Builds für Linux und Windows zum Download
-bereit (Release `main-latest`). Welche Dateien enthalten sind und wie sie
+fertige, versionierte Builds für Linux und Windows zum Download bereit
+(Releases `vMAJOR.MINOR.PATCH`). Welche Dateien enthalten sind und wie sie
 gestartet werden, beschreibt Abschnitt 3.
 
 ## 3. Projekt nach dem Auschecken aufsetzen
@@ -223,7 +223,7 @@ ist trotzdem Teil des Standard-Setups.
 ### Fertige Builds herunterladen
 
 Für Linux und Windows werden die ausführbaren Dateien automatisch in GitHub
-Actions gebaut und als unversionierter Vorab-Build im Release `main-latest`
+Actions gebaut und als versioniertes Release (z. B. `v1.2.0`)
 unter [GitHub Releases](https://github.com/DrGonzales/SoundDownloader/releases)
 bereitgestellt:
 
@@ -231,8 +231,10 @@ bereitgestellt:
 - `soundsdownloader-windows-x86_64.exe` (Windows, x86_64)
 - `SHA256SUMS` (Prüfsummen)
 
-Die Builds werden bei Änderungen an `soundsdownloader.py` auf `main`
-aktualisiert. Für die Ausführung ist keine Python-Installation nötig.
+Ein Release entsteht, wenn auf `main` ein Tag der Form `vX.Y.Z` gepusht wird
+(Trunk-based: `main` ist immer releasefähig; Tags mit Suffix wie `-rc.1`
+werden als Vorab-Version markiert). Pushes und Pull Requests auf `main`
+bauen und testen nur, ohne zu veröffentlichen. Für die Ausführung ist keine Python-Installation nötig.
 
 Unter Linux:
 
