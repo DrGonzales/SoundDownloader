@@ -19,5 +19,5 @@
 
 ## 4. Abschluss
 
-- [ ] 4.1 Specs synchronisieren und Änderung archivieren
+- [x] 4.1 Specs synchronisieren und Änderung archivieren
 

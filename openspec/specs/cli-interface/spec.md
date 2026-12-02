@@ -133,7 +133,8 @@ SHALL nicht unzulässig kombiniert werden. `-j/--jobs` ist nur zusammen mit
 
 Mit `--add [DATEI]` SHALL das Programm die gefundenen Treffer zur Abo-Liste
 hinzufügen. Ohne Dateiangabe wird `abo.json` verwendet. Der Suchbegriff muss
-vor `--add` stehen.
+vor `--add` stehen. Bereits vorhandene Podcasts werden nicht doppelt
+eingetragen; neue Treffer werden trotzdem hinzugefügt.
 
 #### Scenario: Neue Podcasts hinzufügen
 
@@ -144,13 +145,18 @@ vor `--add` stehen.
 - **AND** die Datei wird atomar geschrieben
 - **AND** der Prozess endet mit Exit-Code 0
 
-#### Scenario: Bereits vorhandene Podcasts
+#### Scenario: Teilweise bereits vorhandene Podcasts
 
-- **WHEN** mindestens einer der ausgewählten Treffer bereits in der Abo-Liste
-  steht
+- **WHEN** ein Teil der ausgewählten Treffer bereits in der Abo-Liste steht
+- **THEN** werden nur die neuen Treffer hinzugefügt
+- **AND** die vorhandenen werden mit Namen als bereits vorhanden gemeldet
+- **AND** der Prozess endet mit Exit-Code 0
+
+#### Scenario: Ausschließlich vorhandene Podcasts
+
+- **WHEN** alle ausgewählten Treffer bereits in der Abo-Liste stehen
 - **THEN** wird die Datei nicht verändert
 - **AND** ein Hinweis nennt die bereits vorhandenen Podcasts
-- **AND** in der normalen Ausgabe werden die Treffer nicht erneut aufgelistet
 - **AND** der Prozess endet mit Exit-Code 0
 
 #### Scenario: Suchbegriff fehlt
@@ -242,3 +248,20 @@ ungültigen Argumenten verwenden.
 
 - **WHEN** Argumente ungültig sind oder unzulässig kombiniert werden
 - **THEN** endet der Prozess mit Exit-Code 2
+
+### Requirement: Versionsanzeige
+
+Mit `--version` SHALL das Programm seine Version auf `stdout` ausgeben und
+mit Exit-Code 0 enden. Release-Builds tragen die Version des Git-Tags ohne
+führendes `v`.
+
+#### Scenario: Version anzeigen
+
+- **WHEN** `soundsdownloader --version` ausgeführt wird
+- **THEN** lautet die Ausgabe `soundsdownloader <Version>`
+- **AND** der Prozess endet mit Exit-Code 0
+
+#### Scenario: Release-Build
+
+- **WHEN** ein Build aus dem Tag `v1.2.0` entsteht
+- **THEN** meldet `--version` die Version `1.2.0`

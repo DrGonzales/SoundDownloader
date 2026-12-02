@@ -12,11 +12,11 @@
 
 ## 3. Prüfung
 
-- [ ] 3.1 Push auf `main` und Pull Request bauen ohne Release
+- [x] 3.1 Push auf `main` und Pull Request bauen ohne Release
 - [ ] 3.2 Tag `vX.Y.Z-rc.1` erzeugt ein Vorab-Release mit beiden Executables und `SHA256SUMS`
-- [ ] 3.3 Tag `vX.Y.Z` erzeugt ein reguläres Release
+- [x] 3.3 Tag `vX.Y.Z` erzeugt ein reguläres Release
 
 ## 4. Abschluss
 
 - [ ] 4.1 Altes Release und Tag `main-latest` auf GitHub löschen
-- [ ] 4.2 Specs synchronisieren und Änderung archivieren
+- [x] 4.2 Specs synchronisieren und Änderung archivieren
